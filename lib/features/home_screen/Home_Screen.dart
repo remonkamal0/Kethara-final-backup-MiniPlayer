@@ -76,12 +76,13 @@ class _HomeState extends State<Home> {
       ),
       child: Scaffold(
         backgroundColor: Colors.white,
-        body: SingleChildScrollView(
-          child: Padding(
-            padding: const EdgeInsets.all(12.0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
+        body: SafeArea(
+          child: SingleChildScrollView(
+            child: Padding(
+              padding: const EdgeInsets.all(12.0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
                 CarouselSlider(
                   options: CarouselOptions(
                     height: screenWidth * 0.5,
@@ -162,6 +163,7 @@ class _HomeState extends State<Home> {
                       borderRadius: BorderRadius.circular(12),
                       onTap: () {
                         final playlist = tracks.map((t) => {
+                          'id': t.id,
                           'title': t.title,
                           'description': t.description ?? '',
                           'audioUrl': t.audioUrl ?? '',
@@ -247,7 +249,8 @@ class _HomeState extends State<Home> {
                     );
                   },
                 ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

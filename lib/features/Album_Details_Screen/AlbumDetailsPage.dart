@@ -121,6 +121,7 @@ class _AlbumDetailsPageState extends State<AlbumDetailsPage> {
                           MaterialPageRoute(
                             builder: (context) => NowPlayingPage(
                               playlist: tracks.map((t) => {
+                                'id': t.id,
                                 'title': t.title,
                                 'description': t.description ?? '',
                                 'image': t.coverUrl ?? '',

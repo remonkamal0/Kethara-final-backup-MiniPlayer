@@ -137,8 +137,9 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                               builder: (_) => NowPlayingPage(
                                 playlist: favoriteTracks
                                     .map((t) => {
+                                  'id': t.id,
                                   'title': t.title,
-                                  'album':
+                                  'description':
                                   t.description ?? 'Unknown Album',
                                   'imageUrl': t.coverUrl ?? '',
                                   'lyrics': t.lyrics ?? '',
@@ -160,8 +161,9 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                         builder: (_) => NowPlayingPage(
                           playlist: favoriteTracks
                               .map((t) => {
+                            'id': t.id,
                             'title': t.title,
-                            'album':
+                            'description':
                             t.description ?? 'Unknown Album',
                             'imageUrl': t.coverUrl ?? '',
                             'lyrics': t.lyrics ?? '',

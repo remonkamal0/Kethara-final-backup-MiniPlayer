@@ -13,7 +13,7 @@ Future<void> main() async {
   final audioHandler = await AudioService.init(
     builder: () => KetharaAudioHandler(),
     config: const AudioServiceConfig(
-      androidNotificationChannelId: 'com.example.kethara_kids.audio',
+      androidNotificationChannelId: 'com.tofolayb.ketharakidsteam.audio',
       androidNotificationChannelName: 'Kethara Kids Playback',
       androidNotificationOngoing: true,
     ),

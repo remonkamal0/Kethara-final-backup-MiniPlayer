@@ -23,42 +23,69 @@ class KetharaAudioHandler extends BaseAudioHandler
 
   int get currentIndex => _player.currentIndex ?? 0;
 
+  Uri? _tryParseUri(String? raw) {
+    final s = (raw ?? '').trim();
+    if (s.isEmpty) return null;
+    final uri = Uri.tryParse(s);
+    if (uri == null) return null;
+    if (!uri.hasScheme) return null;
+    return uri;
+  }
+
   Future<void> setPlaylist({
     required List<Map<String, String>> tracks,
     required int initialIndex,
   }) async {
-    _tracks
-      ..clear()
-      ..addAll(tracks);
+    try {
+      _tracks
+        ..clear()
+        ..addAll(tracks);
 
-    final sources = tracks
-        .map(
-          (t) => AudioSource.uri(
-            Uri.parse(t['audioUrl'] ?? ''),
+      if (tracks.isEmpty || initialIndex < 0 || initialIndex >= tracks.length) {
+        return;
+      }
+
+      final sources = <AudioSource>[];
+      for (final t in tracks) {
+        final audioUri = _tryParseUri(t['audioUrl']);
+        if (audioUri == null) {
+          sources.add(
+            AudioSource.uri(
+              Uri.parse('about:blank'),
+              tag: t,
+            ),
+          );
+          continue;
+        }
+
+        sources.add(
+          AudioSource.uri(
+            audioUri,
             tag: t,
           ),
-        )
-        .toList();
+        );
+      }
 
-    final playlist = ConcatenatingAudioSource(children: sources);
-    await _player.setAudioSource(playlist, initialIndex: initialIndex);
+      final playlist = ConcatenatingAudioSource(children: sources);
+      await _player.setAudioSource(playlist, initialIndex: initialIndex);
 
-    queue.add(
-      tracks
-          .map(
-            (t) => MediaItem(
-              id: t['audioUrl'] ?? '',
-              title: t['title'] ?? '',
-              album: t['description'],
-              artUri: (t['imageUrl'] ?? '').isNotEmpty
-                  ? Uri.parse(t['imageUrl']!)
-                  : null,
-            ),
-          )
-          .toList(),
-    );
+      queue.add(
+        tracks
+            .map(
+              (t) => MediaItem(
+                id: t['audioUrl'] ?? '',
+                title: t['title'] ?? '',
+                album: t['description'],
+                artUri: _tryParseUri(t['imageUrl']),
+              ),
+            )
+            .toList(),
+      );
 
-    await _updateMediaItem(initialIndex);
+      await _updateMediaItem(initialIndex);
+    } catch (_) {
+      // prevent unhandled exceptions from crashing the app
+    }
   }
 
   Future<void> _updateMediaItem(int index) async {
@@ -110,19 +137,35 @@ class KetharaAudioHandler extends BaseAudioHandler
   }
 
   @override
-  Future<void> play() => _player.play();
-
-  @override
-  Future<void> pause() => _player.pause();
-
-  @override
-  Future<void> stop() async {
-    await _player.stop();
-    await super.stop();
+  Future<void> play() async {
+    try {
+      await _player.play();
+    } catch (_) {}
   }
 
   @override
-  Future<void> seek(Duration position) => _player.seek(position);
+  Future<void> pause() async {
+    try {
+      await _player.pause();
+    } catch (_) {}
+  }
+
+  @override
+  Future<void> stop() async {
+    try {
+      await _player.stop();
+    } catch (_) {}
+    try {
+      await super.stop();
+    } catch (_) {}
+  }
+
+  @override
+  Future<void> seek(Duration position) async {
+    try {
+      await _player.seek(position);
+    } catch (_) {}
+  }
 
   @override
   Future<void> skipToNext() async {

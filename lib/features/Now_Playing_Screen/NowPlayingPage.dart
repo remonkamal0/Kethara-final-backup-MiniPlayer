@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:simple_ripple_animation/simple_ripple_animation.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/constants/color_managers.dart';
 import '../../core/services/audio_player_service.dart';
+import '../data/supabase_service.dart';
 
 class NowPlayingPage extends StatefulWidget {
   final List<Map<String, String>> playlist;
@@ -29,6 +31,9 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
   bool _isMuted = false;
   bool _isRepeating = false;
 
+  Set<String> _favoriteTrackIds = {};
+  bool _favoritesLoading = true;
+
   bool _isSamePlaylist(List<Map<String, String>> a, List<Map<String, String>> b) {
     if (identical(a, b)) return true;
     if (a.length != b.length) return false;
@@ -45,6 +50,8 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
     super.initState();
     _audioService.initialize();
 
+    _loadFavorites();
+
     final current = _audioService.currentTrack;
     final samePlaylist = _isSamePlaylist(_audioService.playlist, widget.playlist);
     final sameIndex = _audioService.currentIndex == widget.startIndex;
@@ -54,6 +61,59 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
       _audioService.playTrack(tracks: widget.playlist, index: widget.startIndex);
     }
     _listenToStreams();
+  }
+
+  Future<void> _loadFavorites() async {
+    final userId = Supabase.instance.client.auth.currentUser?.id;
+    if (userId == null) {
+      if (!mounted) return;
+      setState(() {
+        _favoriteTrackIds = {};
+        _favoritesLoading = false;
+      });
+      return;
+    }
+
+    try {
+      final favIds = await SupabaseService.fetchFavoriteTrackIds(userId);
+      if (!mounted) return;
+      setState(() {
+        _favoriteTrackIds = favIds;
+        _favoritesLoading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _favoriteTrackIds = {};
+        _favoritesLoading = false;
+      });
+    }
+  }
+
+  String? get _currentTrackId {
+    final track = _currentTrack;
+    final id = (track == null) ? null : (track['id'] ?? '').trim();
+    if (id == null || id.isEmpty) return null;
+    return id;
+  }
+
+  bool get _isCurrentTrackFavorite {
+    final id = _currentTrackId;
+    if (id == null) return false;
+    return _favoriteTrackIds.contains(id);
+  }
+
+  Future<void> _toggleCurrentTrackFavorite() async {
+    final userId = Supabase.instance.client.auth.currentUser?.id;
+    final trackId = _currentTrackId;
+    if (userId == null || trackId == null) return;
+
+    try {
+      await SupabaseService.toggleFavoriteTrack(userId, trackId);
+      final updatedFavs = await SupabaseService.fetchFavoriteTrackIds(userId);
+      if (!mounted) return;
+      setState(() => _favoriteTrackIds = updatedFavs);
+    } catch (_) {}
   }
 
   void _listenToStreams() {
@@ -219,47 +279,60 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
                 ),
                 const SizedBox(height: 16),
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    IconButton(
-                      icon: Icon(Icons.repeat, color: _isRepeating ? ColorManagers.kBlue : ColorManagers.kBrown),
-                      onPressed: () => setState(() => _isRepeating = !_isRepeating),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.skip_next, size: 36),
-                      onPressed: () => _audioService.playNext(),
-                    ),
-                    ElevatedButton(
-                      onPressed: () async {
-                        if (_isPlaying) {
-                          _audioService.pause();
-                        } else {
-                          _audioService.play();
-                        }
-                      },
-                      style: ElevatedButton.styleFrom(
-                        shape: const CircleBorder(),
-                        backgroundColor: ColorManagers.kBlue,
-                        padding: const EdgeInsets.all(16),
+                    Expanded(
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          IconButton(
+                            icon: Icon(Icons.repeat, color: _isRepeating ? ColorManagers.kBlue : ColorManagers.kBrown),
+                            onPressed: () => setState(() => _isRepeating = !_isRepeating),
+                          ),
+                          IconButton(
+                            icon: const Icon(Icons.skip_next, size: 36),
+                            onPressed: () => _audioService.playNext(),
+                          ),
+                          ElevatedButton(
+                            onPressed: () async {
+                              if (_isPlaying) {
+                                _audioService.pause();
+                              } else {
+                                _audioService.play();
+                              }
+                            },
+                            style: ElevatedButton.styleFrom(
+                              shape: const CircleBorder(),
+                              backgroundColor: ColorManagers.kBlue,
+                              padding: const EdgeInsets.all(16),
+                            ),
+                            child: Icon(
+                              _isPlaying ? Icons.pause : Icons.play_arrow,
+                              color: ColorManagers.kWhite,
+                              size: 30,
+                            ),
+                          ),
+                          IconButton(
+                            icon: const Icon(Icons.skip_previous, size: 36),
+                            onPressed: () => _audioService.playPrevious(),
+                          ),
+                          IconButton(
+                            icon: Icon(_isMuted ? Icons.volume_off : Icons.volume_up),
+                            onPressed: () {
+                              setState(() {
+                                _isMuted = !_isMuted;
+                                // Note: Volume control would need to be added to AudioPlayerService
+                              });
+                            },
+                          ),
+                        ],
                       ),
-                      child: Icon(
-                        _isPlaying ? Icons.pause : Icons.play_arrow,
-                        color: ColorManagers.kWhite,
-                        size: 30,
+                    ),
+                    IconButton(
+                      onPressed: _favoritesLoading ? null : _toggleCurrentTrackFavorite,
+                      icon: Icon(
+                        _isCurrentTrackFavorite ? Icons.favorite : Icons.favorite_border,
+                        color: _isCurrentTrackFavorite ? ColorManagers.kRed : Colors.grey,
                       ),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.skip_previous, size: 36),
-                      onPressed: () => _audioService.playPrevious(),
-                    ),
-                    IconButton(
-                      icon: Icon(_isMuted ? Icons.volume_off : Icons.volume_up),
-                      onPressed: () {
-                        setState(() {
-                          _isMuted = !_isMuted;
-                          // Note: Volume control would need to be added to AudioPlayerService
-                        });
-                      },
                     ),
                   ],
                 ),

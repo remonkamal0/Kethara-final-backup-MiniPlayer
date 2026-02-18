@@ -20,6 +20,34 @@ class _TracksScreenState extends State<TracksScreen> {
   bool isRandomOrder = false;
   String searchQuery = '';
 
+  String _normalizeArabicForSort(String input) {
+    var s = input.trim();
+
+    // Remove Arabic diacritics & tatweel
+    s = s.replaceAll(RegExp(r'[\u064B-\u065F\u0670\u0640]'), '');
+
+    // Normalize common Arabic letter variants
+    s = s
+        .replaceAll('أ', 'ا')
+        .replaceAll('إ', 'ا')
+        .replaceAll('آ', 'ا')
+        .replaceAll('ٱ', 'ا')
+        .replaceAll('ى', 'ي')
+        .replaceAll('ئ', 'ي')
+        .replaceAll('ؤ', 'و')
+        .replaceAll('ة', 'ه');
+
+    return s.toLowerCase();
+  }
+
+  int _arabicTitleCompare(Track a, Track b) {
+    final aKey = _normalizeArabicForSort(a.title);
+    final bKey = _normalizeArabicForSort(b.title);
+    final c = aKey.compareTo(bKey);
+    if (c != 0) return c;
+    return a.title.compareTo(b.title);
+  }
+
   @override
   void initState() {
     super.initState();
@@ -32,8 +60,7 @@ class _TracksScreenState extends State<TracksScreen> {
     if (isRandomOrder) {
       fetched.shuffle();
     } else {
-      fetched.sort((a, b) =>
-          a.title.toLowerCase().compareTo(b.title.toLowerCase()));
+      fetched.sort(_arabicTitleCompare);
     }
     if (!mounted) return;
     setState(() {
@@ -74,8 +101,7 @@ class _TracksScreenState extends State<TracksScreen> {
       return title.contains(query.toLowerCase());
     }).toList();
 
-    results.sort((a, b) =>
-        a.title.toLowerCase().compareTo(b.title.toLowerCase()));
+    results.sort(_arabicTitleCompare);
 
     setState(() {
       searchQuery = query;
@@ -173,6 +199,7 @@ class _TracksScreenState extends State<TracksScreen> {
                                 NowPlayingPage(
                                   playlist: filteredTracks.map((t) =>
                                   {
+                                    'id': t.id,
                                     'title': t.title,
                                     'description': t.description ??
                                         'Unknown Album',
@@ -246,6 +273,7 @@ class _TracksScreenState extends State<TracksScreen> {
                                         NowPlayingPage(
                                           playlist: filteredTracks.map((t) =>
                                           {
+                                            'id': t.id,
                                             'title': t.title,
                                             'description': t.description ??
                                                 'Unknown Album',
